@@ -40,9 +40,6 @@ class FakeScreenshotService:
     def __init__(self, path: Path):
         self.path = str(path)
 
-    def get_path(self, screenshot_id: str) -> str | None:
-        return self.path
-
     async def capture_chart(self, symbol: str, timeframe: str) -> str:
         return self.path
 
@@ -84,7 +81,7 @@ def test_settings(tmp_path: Path) -> Settings:
         default_position_size=0.001,
         require_stop_loss=True,
         require_take_profit=False,
-        upload_dir=str(tmp_path),
+        screenshot_dir=str(tmp_path),
     )
 
 

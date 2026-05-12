@@ -23,8 +23,12 @@ class Settings(BaseSettings):
     default_position_size: float = 0.001
     require_stop_loss: bool = True
     require_take_profit: bool = False
-    upload_dir: str = "uploads"
-    screenshot_provider: str = "playwright"
+    screenshot_dir: str = "screenshots"
+    screenshot_provider: str = "window"
+    window_title_keyword: str = "TradingView"
+    window_capture_foreground: bool = True
+    window_capture_delay_ms: int = 300
+    window_capture_padding: int = 0
     playwright_chart_url_template: str = "https://www.tradingview.com/chart/?symbol={symbol}"
     playwright_headless: bool = True
     playwright_storage_state: str = ""
@@ -36,6 +40,7 @@ class Settings(BaseSettings):
     playwright_chart_wheel_steps: int = 8
     playwright_chart_wheel_delta_y: int = 500
     playwright_chart_wheel_delay_ms: int = 250
+    playwright_chart_wheel_modifier: str = "Control"
     binance_api_key: str = ""
     binance_api_secret: str = ""
     alpaca_api_key: str = ""

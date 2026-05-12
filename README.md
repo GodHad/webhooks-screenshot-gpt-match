@@ -42,6 +42,8 @@ If you run outside Docker, install Playwright's browser once:
 python -m playwright install chromium
 ```
 
+For desktop window screenshots on Windows, keep Chrome open with the chart visible.
+
 ## Environment Variables
 
 Copy `.env.example` to `.env` and configure:
@@ -63,7 +65,12 @@ COOLDOWN_SECONDS_PER_SYMBOL=900
 DEFAULT_POSITION_SIZE=0.001
 REQUIRE_STOP_LOSS=true
 REQUIRE_TAKE_PROFIT=false
-SCREENSHOT_PROVIDER=playwright
+SCREENSHOT_DIR=screenshots
+SCREENSHOT_PROVIDER=window
+WINDOW_TITLE_KEYWORD=TradingView
+WINDOW_CAPTURE_FOREGROUND=true
+WINDOW_CAPTURE_DELAY_MS=300
+WINDOW_CAPTURE_PADDING=0
 PLAYWRIGHT_CHART_URL_TEMPLATE=https://www.tradingview.com/chart/?symbol={symbol}
 PLAYWRIGHT_HEADLESS=true
 PLAYWRIGHT_STORAGE_STATE=
@@ -75,6 +82,7 @@ PLAYWRIGHT_SCREENSHOT_FULL_PAGE=false
 PLAYWRIGHT_CHART_WHEEL_STEPS=8
 PLAYWRIGHT_CHART_WHEEL_DELTA_Y=500
 PLAYWRIGHT_CHART_WHEEL_DELAY_MS=250
+PLAYWRIGHT_CHART_WHEEL_MODIFIER=Control
 ```
 
 `BROKER_TYPE` supports `paper`, `binance`, and `alpaca`. Binance and Alpaca adapters are skeletons with TODO markers for the signed order calls.
@@ -87,19 +95,6 @@ Returns:
 
 ```json
 {"status":"ok"}
-```
-
-### `POST /screenshots/upload`
-
-Upload a chart screenshot as multipart form data using field name `file`.
-
-Returns:
-
-```json
-{
-  "screenshot_id": "uuid",
-  "path": "uploads/uuid.png"
-}
 ```
 
 ### `POST /webhook/tradingview`
@@ -117,14 +112,28 @@ TradingView webhook payload:
   "alert_id": "{{ticker}}-{{interval}}-{{time}}-BUY",
   "timestamp": "{{time}}",
   "stop_loss": 64000,
-  "take_profit": 67000,
-  "screenshot_id": "optional-upload-id"
+  "take_profit": 67000
 }
 ```
 
-If `screenshot_id` is provided, the app uses the uploaded image. If no `screenshot_id` is provided, the app uses `SCREENSHOT_PROVIDER`.
+The webhook always captures the screenshot automatically. With the default `SCREENSHOT_PROVIDER=window`, the app finds an already-open desktop window whose title contains `WINDOW_TITLE_KEYWORD`, brings it to the foreground, captures the window rectangle, saves a PNG to `SCREENSHOT_DIR`, and sends that file to OpenAI Vision.
 
-With the default `SCREENSHOT_PROVIDER=playwright`, the app opens the URL from `PLAYWRIGHT_CHART_URL_TEMPLATE`, waits for the chart selector, saves a PNG to `UPLOAD_DIR`, and sends that file to OpenAI Vision.
+For your local one-symbol setup:
+
+```env
+SCREENSHOT_PROVIDER=window
+WINDOW_TITLE_KEYWORD=TradingView
+WINDOW_CAPTURE_FOREGROUND=true
+WINDOW_CAPTURE_DELAY_MS=300
+```
+
+Keep the correct TradingView chart open in Chrome. If your window title does not contain `TradingView`, change `WINDOW_TITLE_KEYWORD` to part of the Chrome window title, such as `BTCUSDT`.
+
+The Playwright provider is still available for later server/cloud automation:
+
+```env
+SCREENSHOT_PROVIDER=playwright
+```
 
 Before saving the screenshot, the app also moves the mouse to the chart canvas and sends wheel events. In TradingView this zooms the chart time scale so more candles/history are visible.
 
@@ -134,12 +143,19 @@ Tune it with:
 PLAYWRIGHT_CHART_WHEEL_STEPS=8
 PLAYWRIGHT_CHART_WHEEL_DELTA_Y=500
 PLAYWRIGHT_CHART_WHEEL_DELAY_MS=250
+PLAYWRIGHT_CHART_WHEEL_MODIFIER=Control
 ```
 
 Set `PLAYWRIGHT_CHART_WHEEL_STEPS=0` to disable chart wheel zooming. If your TradingView settings zoom in instead of out, reverse the sign:
 
 ```env
 PLAYWRIGHT_CHART_WHEEL_DELTA_Y=-500
+```
+
+If your chart does not require holding Control while scrolling, set:
+
+```env
+PLAYWRIGHT_CHART_WHEEL_MODIFIER=
 ```
 
 The URL template supports:
@@ -170,29 +186,7 @@ python scripts/save_playwright_state.py --url https://www.tradingview.com/chart/
 
 The script opens Chromium visibly. Log in, load the chart/layout you want, then press Enter in the terminal. Keep the generated file private because it can contain login cookies.
 
-You can test automatic screenshot capture directly:
-
-```bash
-curl -X POST http://localhost:8000/screenshots/capture \
-  -H "Content-Type: application/json" \
-  -d "{\"symbol\":\"BTCUSDT\",\"timeframe\":\"15m\"}"
-```
-
-Returns:
-
-```json
-{
-  "path": "uploads/generated-id.png"
-}
-```
-
-When the TradingView webhook does not include `screenshot_id`, this same Playwright capture path is used automatically.
-
-If you want upload-only behavior:
-
-```env
-SCREENSHOT_PROVIDER=upload
-```
+Screenshots are stored as PNG files in `SCREENSHOT_DIR`. The database stores the screenshot path with the signal audit record.
 
 ## OpenAI Vision Contract
 

@@ -21,7 +21,7 @@ from app.schemas import OrderRequest, TradingViewWebhook, WebhookResponse
 from app.services.decision_service import DecisionService
 from app.services.openai_vision_service import OpenAIVisionService
 from app.services.risk_service import RiskService
-from app.services.screenshot_service import ScreenshotService
+from app.services.screenshot_service import ScreenshotCaptureError, ScreenshotService
 from app.services.telegram_service import TelegramService
 from app.services.tradingview_service import TradingViewService
 
@@ -55,9 +55,7 @@ async def tradingview_webhook(
     await telegram_service.send_message(f"Signal received: {payload.symbol.upper()} {payload.side.value} {payload.timeframe}")
 
     try:
-        screenshot_path = screenshot_service.get_path(payload.screenshot_id) if payload.screenshot_id else None
-        if not screenshot_path:
-            screenshot_path = await screenshot_service.capture_chart(payload.symbol, payload.timeframe)
+        screenshot_path = await screenshot_service.capture_chart(payload.symbol, payload.timeframe)
         if not screenshot_path:
             raise ValueError("Screenshot is required")
 
@@ -133,8 +131,15 @@ async def tradingview_webhook(
         )
     except NotImplementedError as exc:
         await db.rollback()
-        await telegram_service.send_message(f"Error: {exc}")
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        message = str(exc) or exc.__class__.__name__
+        logger.exception("Screenshot provider is not implemented")
+        await telegram_service.send_message(f"Error: {message}")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message) from exc
+    except ScreenshotCaptureError as exc:
+        await db.rollback()
+        message = str(exc) or exc.__class__.__name__
+        await telegram_service.send_message(f"Error: {message}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=message) from exc
     except IntegrityError as exc:
         await db.rollback()
         await telegram_service.send_message(f"Trade skipped: duplicate alert_id {payload.alert_id}")
@@ -144,4 +149,3 @@ async def tradingview_webhook(
         logger.exception("TradingView webhook processing failed")
         await telegram_service.send_message(f"Error: {exc}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Webhook processing failed") from exc
-

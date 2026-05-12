@@ -26,7 +26,6 @@ class TradingViewWebhook(BaseModel):
     timestamp: datetime
     stop_loss: float | None = None
     take_profit: float | None = None
-    screenshot_id: str | None = None
 
 
 class AIDecisionResult(BaseModel):
@@ -70,16 +69,3 @@ class WebhookResponse(BaseModel):
     ai_decision: AIDecisionResult | None = None
     order: OrderResponse | None = None
 
-
-class ScreenshotUploadResponse(BaseModel):
-    screenshot_id: str
-    path: str
-
-
-class ScreenshotCaptureRequest(BaseModel):
-    symbol: str
-    timeframe: str
-
-
-class ScreenshotCaptureResponse(BaseModel):
-    path: str

@@ -4,9 +4,10 @@ __pycache__/
 .pytest_cache/
 .pytest_tmp/
 .coverage
+.venv
 htmlcov/
-uploads/*
-!uploads/.gitkeep
+screenshots/*
+!screenshots/.gitkeep
 storage/*
 !storage/.gitkeep
 postgres_data/
